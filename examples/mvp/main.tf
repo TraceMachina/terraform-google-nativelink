@@ -4,7 +4,8 @@
 # still needed to pull the chart.
 
 module "nativelink" {
-  source = "../.."
+  source  = "TraceMachina/nativelink/google"
+  version = "~> 0.1"
 
   project_id        = var.project_id
   region            = var.region

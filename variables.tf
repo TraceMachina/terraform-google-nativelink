@@ -44,7 +44,7 @@ variable "tier" {
 # ─────────────────────────────────────────────────────────────────────────────
 
 variable "name_prefix" {
-  description = "Prefix applied to every created Google Cloud resource name (network, cluster, service account, bucket). The CAS service account id, \"<name_prefix>-cas\", caps it at 26 characters."
+  description = "Prefix applied to every created Google Cloud resource name (network, cluster, service account, bucket). The node service account id, \"<name_prefix>-gke-nodes\", caps it at 20 characters."
   type        = string
   default     = "nativelink"
 }
@@ -280,9 +280,9 @@ variable "ca_bundle_file" {
 # ─────────────────────────────────────────────────────────────────────────────
 
 variable "chart_version" {
-  description = "Version of the NativeLink enterprise Helm chart. This module is written against 1.8.6 (NativeLink v1.9.4). Ignored when chart_source is a local path, where Chart.yaml decides."
+  description = "Version of the NativeLink enterprise Helm chart. This module is written against 1.10.2 (NativeLink v1.10.2). Ignored when chart_source is a local path, where Chart.yaml decides."
   type        = string
-  default     = "1.8.6"
+  default     = "1.10.2"
 }
 
 variable "chart_source" {
@@ -329,7 +329,7 @@ variable "nativelink_license_token" {
 }
 
 variable "nativelink_image_tag" {
-  description = "Overrides the NativeLink CAS/worker image tag. Empty uses the chart appVersion (v1.9.4 for chart 1.8.6)."
+  description = "Overrides the NativeLink CAS/worker image tag. Empty uses the chart appVersion (v1.10.2 for chart 1.10.2)."
   type        = string
   default     = ""
 }
@@ -341,7 +341,7 @@ variable "worker_image" {
 }
 
 variable "worker_replicas_per_node" {
-  description = "Static mode: NativeLink worker pods per worker node. The worker Deployment gets worker_pool.size (min_count when autoscaling, at least 1) times this many replicas."
+  description = "Static mode: NativeLink worker pods per worker node. The worker Deployment gets worker_pool.size times the number of zones (min_count when autoscaling, at least 1) times this many replicas."
   type        = number
   default     = 1
 }
@@ -556,7 +556,7 @@ variable "provisioner_workers" {
 }
 
 variable "worker_init_tag" {
-  description = "Optional override for nativelink-worker-init tag. Empty follows the chart appVersion (v1.9.4 for chart 1.8.6)."
+  description = "Optional override for nativelink-worker-init tag. Empty follows the chart appVersion (v1.10.2 for chart 1.10.2)."
   type        = string
   default     = ""
 }

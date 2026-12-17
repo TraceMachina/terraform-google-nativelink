@@ -3,7 +3,8 @@
 # backend, reached through Workload Identity with no keys.
 
 module "nativelink" {
-  source = "../.."
+  source  = "TraceMachina/nativelink/google"
+  version = "~> 0.1"
 
   project_id        = var.project_id
   region            = var.region

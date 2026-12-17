@@ -19,11 +19,22 @@ a remote build cache and remote execution service, on GKE. It creates:
 - `kubectl`, to check the deployment and reach it.
 - A NativeLink Enterprise license token. Both tiers need it to pull the chart,
   and tier `full` also pulls license-gated images with it.
+- Room for the defaults in the region: 28 N2 vCPUs (three n2-standard-4
+  system nodes and two n2-standard-8 workers, all in one zone) and 750 GB of
+  local SSD (one 375 GB disk per worker). New projects can have lower limits,
+  and hitting one fails partway through the apply. Check them with:
 
-The module turns on the APIs it needs if they're off: Compute Engine
-(`compute`), Kubernetes Engine (`container`), IAM (`iam`), and in tier `full`
-Cloud Storage (`storage`) and IAM Service Account Credentials
-(`iamcredentials`), which Workload Identity mints tokens through. Cloud DNS
+  ```sh
+  gcloud compute regions describe "<region>" --flatten=quotas \
+    --format="table(quotas.metric,quotas.limit,quotas.usage)" |
+    grep -E '^(METRIC|CPUS|N2_CPUS|LOCAL_SSD_TOTAL_GB) '
+  ```
+
+The module turns on the APIs it needs if they're off: Kubernetes Engine
+(`container`), IAM (`iam`), and in tier `full` Cloud Storage (`storage`) and
+IAM Service Account Credentials (`iamcredentials`), which Workload Identity
+mints tokens through. Compute Engine (`compute`) must already be on, because
+the module reads zones and machine types from it while planning. Cloud DNS
 (`dns`) must already be on if you set `dns_managed_zone`, and Cloud KMS if you
 set `gcs_kms_key_name`.
 
@@ -37,9 +48,14 @@ folder has more.
 # The kubernetes and helm providers must point at the cluster the module
 # creates, like the following. Both use the access token of whoever runs
 # Terraform.
+locals {
+  project_id = "my-project"
+  region     = "us-central1"
+}
+
 provider "google" {
-  project = "my-project"
-  region  = "us-central1"
+  project = local.project_id
+  region  = local.region
 }
 
 data "google_client_config" "default" {}
@@ -62,11 +78,16 @@ module "nativelink" {
   source  = "TraceMachina/nativelink/google"
   version = "~> 0.1"
 
-  project_id               = "my-project"
-  region                   = "us-central1"
+  project_id               = local.project_id
+  region                   = local.region
   tier                     = "mvp"
-  api_allowed_cidrs        = ["203.0.113.0/24"] # your office or VPN egress
+  api_allowed_cidrs        = var.api_allowed_cidrs
   nativelink_license_token = var.nativelink_license_token
+}
+
+variable "api_allowed_cidrs" {
+  description = "Public CIDRs that may reach the cluster API: your IP as a /32, or your office or VPN egress range."
+  type        = list(string)
 }
 
 variable "nativelink_license_token" {
@@ -87,6 +108,9 @@ Then deploy. The first apply takes about 15 minutes:
 
 ```sh
 export TF_VAR_nativelink_license_token="..."
+# Your public IPv4 address, which https://ipinfo.io/ip also shows in a browser.
+# Use your office or VPN egress range instead if you have one.
+export TF_VAR_api_allowed_cidrs="[\"$(curl -4 -s https://ipinfo.io/ip)/32\"]"
 terraform init
 terraform apply
 ```
@@ -152,6 +176,19 @@ Its `bazel_flags` also send build events (`--bes_backend`), link results in
 the UI (`UI_HOST`, from `ui_endpoint_command`) and name the worker image each
 action runs in (`container-image`).
 
+To move an `mvp` install to `full`, make the changes above, then replace the Helm
+release (`nativelink` is the module block's name in the Usage example):
+
+```sh
+terraform apply -replace=module.nativelink.helm_release.nativelink
+```
+
+A plain `terraform apply` fails with `PASSWORDS ERROR`: the chart's MongoDB
+creates its password only on a first install, and moving to `full` adds it to a
+release that already exists. The replace uninstalls the release and installs it
+again, so builds stop for a few minutes, the CAS load balancer can get a new
+address, and the `mvp` cache is lost. The cluster and its nodes stay.
+
 The [examples](https://github.com/TraceMachina/terraform-google-nativelink/tree/main/examples)
 show both tiers with explicit node sizes:
 [`mvp`](https://github.com/TraceMachina/terraform-google-nativelink/tree/main/examples/mvp) and
@@ -188,17 +225,18 @@ itself, answering everything but the ACME challenge with 403.
 
 **Workers use local SSD by default.** With `local_ssd_count = 1`, the local
 SSD holds the kubelet's storage, so build trees never touch the boot disk.
-Worker CPU, memory and scratch sizes are derived from the machine type.
+Worker CPU and memory sizes are derived from the machine type, and scratch
+size from the local SSDs or, without them, the boot disk.
 
-**Air-gapped installs.** To install a chart you've already pulled, set
+**Chart source and version.** To install a chart you've already pulled, set
 `chart_source` to its directory or `.tgz`. The module is written against chart
-**1.8.6** (NativeLink **v1.9.4**); `chart_version` selects another.
+**1.10.2** (NativeLink **v1.10.2**); `chart_version` selects another.
 
 ## Removing it
 
 `terraform destroy` removes everything the module created, including the GCS
-bucket and the cache in it. Set `deletion_protection = true` on a cluster you
-mean to keep.
+bucket and the cache in it. The APIs it turned on stay on. Set
+`deletion_protection = true` on a cluster you mean to keep.
 
 ## Contributing
 

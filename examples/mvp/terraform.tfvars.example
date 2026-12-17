@@ -1,3 +1,6 @@
-project_id        = "my-project"
-region            = "us-central1"
-api_allowed_cidrs = ["203.0.113.0/24"]
+project_id = "my-project"
+region     = "us-central1"
+
+# Required. Your public IPv4 address as a /32 (open https://ipinfo.io/ip to see
+# it), or your office or VPN egress range.
+# api_allowed_cidrs = ["<your-ip>/32"]

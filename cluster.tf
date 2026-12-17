@@ -35,7 +35,7 @@ locals {
   system_machine = try(data.google_compute_machine_types.system.machine_types[0], null)
   worker_machine = try(data.google_compute_machine_types.worker.machine_types[0], null)
 
-  # Worker pod sizing in nativelink.tf reads these, so the machine type is the
+  # Worker pod sizing in main.tf reads these, so the machine type is the
   # one source of truth for vCPUs, memory and scratch disk. Local SSDs are
   # 375 GB each.
   worker_vcpus      = try(local.worker_machine.guest_cpus, 0)
@@ -61,6 +61,9 @@ resource "google_service_account" "nodes" {
   project      = local.project_id
   account_id   = "${var.name_prefix}-gke-nodes"
   display_name = "GKE nodes (${var.name_prefix})"
+
+  # The IAM API may still be turning on in a new project.
+  depends_on = [google_project_service.this]
 }
 
 resource "google_project_iam_member" "nodes" {

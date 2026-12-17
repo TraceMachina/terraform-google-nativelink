@@ -10,7 +10,7 @@
 # that account's token. No key enters the cluster.
 #
 # GCS presents Google Trust Services roots, which the chart's bundled ca-certs
-# Secret lacks, so tier "full" also mounts ca_bundle_file (nativelink.tf).
+# Secret lacks, so tier "full" also mounts ca_bundle_file (main.tf).
 # ─────────────────────────────────────────────────────────────────────────────
 
 locals {
